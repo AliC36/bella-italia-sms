@@ -1,6 +1,5 @@
-// Sitzung des Mitarbeiterbereichs: nur der von n8n ausgestellte Token und sein
-// Ablaufzeitpunkt, im sessionStorage (endet mit dem Schließen des Tabs).
-// Die PIN wird nie gespeichert.
+// Nur die vom Backend ausgestellte Sitzung wird temporär im sessionStorage
+// gespeichert. Das Passwort wird niemals gespeichert.
 window.BellaItaliaSession = (function () {
   var KEY = "bella-italia-admin-session";
   var config = window.BELLA_ITALIA_ADMIN_CONFIG || {};
@@ -17,13 +16,12 @@ window.BellaItaliaSession = (function () {
   function get() {
     try {
       var stored = JSON.parse(sessionStorage.getItem(KEY) || "null");
-      if (stored && typeof stored.token === "string" && stored.token && stored.expiresAt > Date.now()) return stored;
+      if (stored && typeof stored.session === "string" && stored.session && stored.expiresAt > Date.now()) return stored;
     } catch (e) { /* ignore */ }
     clear();
     return null;
   }
 
-  // data = Antwort des Anmelde-Webhooks. Gibt die gespeicherte Sitzung zurück.
   function start(data) {
     var now = Date.now();
     var limit = now + maxMs();
@@ -33,7 +31,7 @@ window.BellaItaliaSession = (function () {
     if (seconds > 0) expiresAt = now + seconds * 1000;
     else if (date > now) expiresAt = date;
     if (expiresAt > limit) expiresAt = limit;
-    var stored = { token: data.token, expiresAt: expiresAt };
+    var stored = { session: data.session, expiresAt: expiresAt };
     sessionStorage.setItem(KEY, JSON.stringify(stored));
     return stored;
   }

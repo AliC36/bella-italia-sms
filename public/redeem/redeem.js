@@ -1,15 +1,21 @@
 (function () {
   var config = window.BELLA_ITALIA_REDEEM_CONFIG || {};
-  // Der Token steht nur in der Adresse (?token=...) und wird nirgends gespeichert.
+  // Der Token steht nur in der Adresse und wird nirgends gespeichert.
   var token = (new URLSearchParams(window.location.search).get("token") || "").trim();
   var views = document.querySelectorAll("[data-view]");
   var button = document.getElementById("redeem-button");
   var redeemError = document.getElementById("redeem-error");
   var retry = document.getElementById("retry-button");
+  var preference = document.getElementById("sms-preference");
+  var unsubscribeLink = document.getElementById("unsubscribe-link");
+  var unsubscribeStatus = document.getElementById("unsubscribe-status");
   var loading = false;
+  var unsubscribing = false;
 
   function show(name) {
     views.forEach(function (view) { view.hidden = view.getAttribute("data-view") !== name; });
+    var valid = name === "valid" || name === "success" || name === "redeemed";
+    preference.hidden = !valid;
   }
 
   function configured(url) {
@@ -17,43 +23,32 @@
   }
 
   function stateOf(data) {
-    return data && typeof data.status === "string" ? data.status.trim().toLowerCase() : "";
+    return data && typeof data.state === "string" ? data.state.trim().toLowerCase() : "";
   }
 
   function codeOf(data) {
     return data && typeof data.code === "string" ? data.code.trim() : "";
   }
 
-  function textOf(data, key) {
-    return data && typeof data[key] === "string" ? data[key].trim() : "";
+  function succeeded(data) {
+    return Boolean(data && data.ok !== false && (data.ok === true || data.success === true));
   }
 
-  function withUhr(time) {
-    return /^\d{1,2}:\d{2}(:\d{2})?$/.test(time) ? time + " Uhr" : time;
-  }
-
-  // Datum und Uhrzeit stammen immer aus n8n; ohne gültigen Wert wird nichts angezeigt.
-  // Vorrang haben die fertigen Felder "date" und "time" (mit Sekunden), sonst "redeemedAt".
+  // Ausschließlich das Backend-Datum wird formatiert; die Seite erzeugt keinen Einlösezeitpunkt.
   function whenOf(data) {
-    var day = textOf(data, "date");
-    var time = textOf(data, "time");
-    if (day && /\d{1,2}:\d{2}:\d{2}/.test(time)) return { date: day, time: withUhr(time) };
-    var raw = textOf(data, "redeemedAt");
+    var raw = data && typeof data.redeemedAt === "string" ? data.redeemedAt.trim() : "";
     var date = raw ? new Date(raw) : null;
-    if (date && !isNaN(date.getTime())) {
-      var parts = {};
-      new Intl.DateTimeFormat("de-DE", {
-        timeZone: "Europe/Berlin", hourCycle: "h23",
-        day: "2-digit", month: "2-digit", year: "numeric",
-        hour: "2-digit", minute: "2-digit", second: "2-digit"
-      }).formatToParts(date).forEach(function (part) { parts[part.type] = part.value; });
-      return {
-        date: parts.day + "." + parts.month + "." + parts.year,
-        time: parts.hour + ":" + parts.minute + ":" + parts.second + " Uhr"
-      };
-    }
-    if (day && time) return { date: day, time: withUhr(time) };
-    return null;
+    if (!date || isNaN(date.getTime())) return null;
+    var parts = {};
+    new Intl.DateTimeFormat("de-DE", {
+      timeZone: "Europe/Berlin", hourCycle: "h23",
+      day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit"
+    }).formatToParts(date).forEach(function (part) { parts[part.type] = part.value; });
+    return {
+      date: parts.day + "." + parts.month + "." + parts.year,
+      time: parts.hour + ":" + parts.minute + ":" + parts.second + " Uhr"
+    };
   }
 
   function fill(attribute, value) {
@@ -73,40 +68,38 @@
     show("redeemed");
   }
 
-  async function post(url) {
+  async function post(action) {
     var controller = new AbortController();
     var timeout = setTimeout(function () { controller.abort(); }, 30000);
     try {
-      var response = await fetch(url.trim(), {
+      var response = await fetch(config.VOUCHER_API_URL.trim(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: token }),
+        body: JSON.stringify({ action: action, token: token }),
         signal: controller.signal
       });
       var data = null;
       try { data = await response.json(); } catch (parseError) { data = null; }
-      return { status: response.status, data: data };
+      return { status: response.status, ok: response.ok, data: data };
     } finally {
       clearTimeout(timeout);
     }
   }
 
-  // Fragt nur den Status ab – hier wird nie eingelöst.
   async function loadStatus() {
     if (loading) return;
     loading = true;
     show("loading");
     try {
-      var result = await post(config.STATUS_WEBHOOK_URL);
+      var result = await post("status");
       var state = stateOf(result.data);
-      // Die Antwort wird auch bei HTTP 404 und 409 ausgewertet.
-      if (state === "redeemed" || state === "already_redeemed" || (!state && result.status === 409)) {
-        // Beim Öffnen wurde nichts eingelöst – also immer "Bereits eingelöst".
+      if (state === "redeemed") {
+        // Beim Öffnen wurde nichts eingelöst – daher immer die rote Ansicht.
         showRedeemed(whenOf(result.data));
-      } else if (state === "invalid" || (!state && result.status === 404)) {
+      } else if (state === "invalid" || result.status === 404) {
         lock();
         show("invalid");
-      } else if (result.status === 200 && (state === "available" || state === "valid") && codeOf(result.data)) {
+      } else if (result.ok && succeeded(result.data) && state === "open" && codeOf(result.data)) {
         fill("data-code", codeOf(result.data));
         redeemError.hidden = true;
         button.hidden = false;
@@ -129,22 +122,20 @@
     redeemError.hidden = true;
     var finished = false;
     try {
-      var result = await post(config.REDEEM_WEBHOOK_URL);
+      var result = await post("redeem");
       var state = stateOf(result.data);
       var when = whenOf(result.data);
-      // Erfolg nur, wenn n8n die Einlösung bestätigt UND den Zeitpunkt mitliefert.
-      if (result.status === 200 && result.data && result.data.success === true && state === "redeemed" && when) {
+      if (result.ok && succeeded(result.data) && state === "redeemed" && result.data.fresh === true && when) {
         finished = true;
         lock();
         if (codeOf(result.data)) fill("data-code", codeOf(result.data));
         fill("data-date", when.date);
         fill("data-time", when.time);
         show("success");
-      } else if (state === "already_redeemed" || state === "redeemed" || (!state && result.status === 409)) {
+      } else if (state === "redeemed" && result.data.fresh === false) {
         finished = true;
-        if (when) showRedeemed(when);
-        else { lock(); await loadStatus(); }
-      } else if (state === "invalid" || (!state && result.status === 404)) {
+        showRedeemed(when);
+      } else if (state === "invalid" || result.status === 404) {
         finished = true;
         lock();
         show("invalid");
@@ -160,9 +151,36 @@
     }
   });
 
+  unsubscribeLink.addEventListener("click", async function (event) {
+    event.preventDefault();
+    if (unsubscribing) return;
+    if (!window.confirm("Möchtest du dich wirklich von den SMS-Angeboten abmelden? Dein Gutschein bleibt gültig.")) return;
+    unsubscribing = true;
+    unsubscribeLink.setAttribute("aria-disabled", "true");
+    unsubscribeStatus.className = "unsubscribe-status";
+    unsubscribeStatus.textContent = "Abmeldung wird gesendet...";
+    unsubscribeStatus.hidden = false;
+    try {
+      var result = await post("unsubscribe");
+      if (result.ok && succeeded(result.data)) {
+        unsubscribeLink.hidden = true;
+        unsubscribeStatus.className = "unsubscribe-status success";
+        unsubscribeStatus.textContent = "Du wurdest erfolgreich von unseren SMS-Angeboten abgemeldet.";
+      } else {
+        throw new Error("Unsubscribe failed");
+      }
+    } catch (err) {
+      unsubscribeStatus.className = "unsubscribe-status error";
+      unsubscribeStatus.textContent = "Die Abmeldung hat nicht geklappt. Bitte versuche es erneut.";
+    } finally {
+      unsubscribing = false;
+      unsubscribeLink.removeAttribute("aria-disabled");
+    }
+  });
+
   retry.addEventListener("click", loadStatus);
 
   if (!token) { lock(); show("invalid"); return; }
-  if (!configured(config.STATUS_WEBHOOK_URL) || !configured(config.REDEEM_WEBHOOK_URL)) { lock(); show("setup"); return; }
+  if (!configured(config.VOUCHER_API_URL)) { lock(); show("setup"); return; }
   loadStatus();
 })();

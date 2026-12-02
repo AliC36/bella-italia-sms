@@ -2,7 +2,7 @@
   var config = window.BELLA_ITALIA_ADMIN_CONFIG || {};
   var session = window.BellaItaliaSession;
   var form = document.getElementById("login-form");
-  var pin = document.getElementById("pin");
+  var password = document.getElementById("password");
   var button = form.querySelector('button[type="submit"]');
   var error = document.getElementById("login-error");
   var notice = document.getElementById("login-notice");
@@ -22,12 +22,12 @@
   form.addEventListener("submit", async function (e) {
     e.preventDefault();
     if (button.disabled) return;
-    var value = pin.value.trim();
+    var value = password.value;
     error.hidden = true;
     notice.hidden = true;
-    if (!value) { fail("Bitte gib die Sicherheits-PIN ein."); return; }
-    if (!session.isConfigured(config.AUTH_WEBHOOK_URL)) {
-      fail("Die Anmeldung ist noch nicht eingerichtet. Bitte den Anmelde-Webhook hinterlegen.");
+    if (!value) { fail("Bitte gib dein Passwort ein."); return; }
+    if (!session.isConfigured(config.ADMIN_API_URL)) {
+      fail("Die Anmeldung ist noch nicht eingerichtet.");
       return;
     }
 
@@ -38,23 +38,22 @@
     var timeout = setTimeout(function () { controller.abort(); }, 30000);
 
     try {
-      var response = await fetch(config.AUTH_WEBHOOK_URL.trim(), {
+      var response = await fetch(config.ADMIN_API_URL.trim(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin: value }),
+        body: JSON.stringify({ action: "login", password: value }),
         signal: controller.signal
       });
       var data = null;
       try { data = await response.json(); } catch (parseError) { data = null; }
-      // Zugang nur, wenn n8n die PIN bestätigt UND einen Sitzungs-Token ausstellt.
-      if (response.status === 200 && data && data.success === true && typeof data.token === "string" && data.token) {
+      if (response.ok && data && data.ok !== false && (data.ok === true || data.success === true) && typeof data.session === "string" && data.session) {
         session.start(data);
-        pin.value = "";
+        password.value = "";
         session.go("dashboard.html");
-      } else if (response.status === 401 || response.status === 403 || (response.status === 200 && data && data.success === false)) {
-        fail("Ungültiger PIN. Bitte versuche es erneut.");
       } else if (response.status === 429) {
         fail("Zu viele Anmeldeversuche. Bitte versuche es später erneut.");
+      } else if (response.status === 401 || response.status === 403 || (data && data.ok === false && response.status < 500)) {
+        fail("Ungültiges Passwort. Bitte versuche es erneut.");
       } else {
         fail("Die Anmeldung hat leider nicht geklappt. Bitte versuche es erneut.");
       }
@@ -62,7 +61,7 @@
       fail("Die Anmeldung hat leider nicht geklappt. Bitte versuche es erneut.");
     } finally {
       clearTimeout(timeout);
-      pin.value = "";
+      password.value = "";
       button.disabled = false;
       button.textContent = "Anmelden";
       form.removeAttribute("aria-busy");

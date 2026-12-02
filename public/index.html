@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Bella Italia – Gratis-Vorspeise sichern</title>
-  <meta name="description" content="Sichere dir jetzt deine Gratis-Vorspeise im Bella Italia." />
+  <meta name="description" content="Sichere dir jetzt deine Gratis-Vorspeise per SMS im Bella Italia." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
   <a class="profile-link" href="admin/index.html" aria-label="Mitarbeiterbereich" title="Mitarbeiterbereich">
@@ -29,15 +29,16 @@
         <span class="ornament" aria-hidden="true"></span>
         <form id="voucher-form" novalidate>
           <label for="vorname">Vorname</label>
-          <input id="vorname" name="vorname" type="text" required />
+          <input id="vorname" name="vorname" type="text" maxlength="80" autocomplete="given-name" required />
 
-          <label for="email">E-Mail</label>
-          <input id="email" name="email" type="email" required />
-          <p id="email-error" class="error field-error" role="alert" hidden></p>
+          <label for="phone">Handynummer</label>
+          <input id="phone" name="phone" type="tel" value="+49 " inputmode="tel" autocomplete="tel" maxlength="32" aria-describedby="phone-hint" required />
+          <p id="phone-hint" class="field-hint">Zum Beispiel +49 151 23456789 oder 0151 23456789</p>
+          <p id="phone-error" class="error field-error" role="alert" hidden></p>
 
           <label class="check">
-            <input id="consent" type="checkbox" required />
-            <span>Ich möchte meinen Gutschein per E-Mail erhalten und bin einverstanden, gelegentlich über Aktionen des Restaurants informiert zu werden. Abmeldung jederzeit möglich.</span>
+            <input id="marketing-consent" name="marketingConsent" type="checkbox" />
+            <span>Ich möchte gelegentlich per SMS über Angebote und Aktionen von Bella Italia informiert werden. Meine Einwilligung kann ich jederzeit widerrufen.</span>
           </label>
 
           <p id="error" class="error" role="alert" hidden></p>
@@ -47,12 +48,12 @@
 
       <div id="thanks-view" role="status" aria-live="polite" hidden>
         <h2 id="thanks-title">Grazie!</h2>
-        <p class="muted">Vielen Dank! Dein Gutschein wird jetzt erstellt und an deine E-Mail-Adresse geschickt.</p>
+        <p class="muted">Dein Gutschein wurde per SMS verschickt. Schau auf dein Smartphone!</p>
       </div>
     </section>
 
-    <p class="note">✉️ Dein Gutschein-Code wird dir direkt per E-Mail zugestellt.</p>
+    <p class="note">Dein Gutschein-Code wird dir direkt per SMS zugestellt.</p>
   </main>
-  <script src="script.js"></script>
+  <script src="script.js?v=3"></script>
 </body>
 </html>

@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SMS_VOUCHER_API } from "@/lib/sms";
 
-const statusUrl = "https://example.test/webhook/status";
-const redeemUrl = "https://example.test/webhook/redeem";
-const config = { STATUS_WEBHOOK_URL: statusUrl, REDEEM_WEBHOOK_URL: redeemUrl };
-const redeemedAt = "2026-12-01T18:42:07Z"; // 19:42:07 in Europe/Berlin
+const config = { VOUCHER_API_URL: SMS_VOUCHER_API };
+const redeemedAt = "2026-12-01T18:42:07Z";
 
 type RedeemWindow = Window & { BELLA_ITALIA_REDEEM_CONFIG?: Record<string, unknown> };
 const redeemWindow = window as RedeemWindow;
@@ -19,10 +18,11 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   window.history.replaceState(null, "", "/");
 });
 
-describe.each(["public", "docs"])("%s voucher redemption page", (folder) => {
+describe.each(["public", "docs"])("%s SMS voucher redemption", (folder) => {
   const read = (file: string) => readFileSync(`${folder}/redeem/${file}`, "utf8");
 
   function load(search: string, cfg: Record<string, unknown> = config) {
@@ -37,56 +37,49 @@ describe.each(["public", "docs"])("%s voucher redemption page", (folder) => {
     if (!found) throw new Error(`Missing ${selector}`);
     return found;
   }
-  const visible = () =>
-    [...document.querySelectorAll<HTMLElement>("[data-view]")].filter((v) => !v.hidden).map((v) => v.dataset["view"]);
+  const visible = () => [...document.querySelectorAll<HTMLElement>("[data-view]")].filter((v) => !v.hidden).map((v) => v.dataset["view"]);
   const view = (name: string) => el(`[data-view="${name}"]`);
   const shows = (name: string) => vi.waitFor(() => expect(visible()).toEqual([name]));
 
-  it("uses the two production webhooks", () => {
+  it("uses only the SMS Voucher API", () => {
     new Function(read("config.js"))();
-    expect(redeemWindow.BELLA_ITALIA_REDEEM_CONFIG).toEqual({
-      STATUS_WEBHOOK_URL: "https://calp.app.n8n.cloud/webhook/bella-italia-voucher-status",
-      REDEEM_WEBHOOK_URL: "https://calp.app.n8n.cloud/webhook/bella-italia-voucher-redeem",
-    });
+    expect(redeemWindow.BELLA_ITALIA_REDEEM_CONFIG).toEqual({ VOUCHER_API_URL: SMS_VOUCHER_API });
   });
 
-  it("sends nothing while the webhooks are not configured", () => {
+  it("sends nothing while the API is not configured", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    load("?token=abc", { STATUS_WEBHOOK_URL: "", REDEEM_WEBHOOK_URL: "" });
+    load("?token=abc", { VOUCHER_API_URL: "" });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(visible()).toEqual(["setup"]);
   });
 
-  it("shows the invalid message without a token in the address", () => {
+  it("shows invalid without a token and does not call the API", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     load("");
     expect(fetchMock).not.toHaveBeenCalled();
     expect(visible()).toEqual(["invalid"]);
-    expect(view("invalid").textContent).toContain("Dieser Gutschein ist ungültig.");
   });
 
-  it("only asks for the status on opening and never redeems automatically", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(reply(200, { status: "available", code: "BELLA-1234" }));
+  it("checks status on opening without redeeming and shows the opt-out link", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(200, { ok: true, state: "open", code: "BELLA-1234" }));
     vi.stubGlobal("fetch", fetchMock);
     load("?token=tok-1");
     await shows("valid");
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(statusUrl, expect.objectContaining({
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: "tok-1" }),
+    expect(fetchMock).toHaveBeenCalledWith(SMS_VOUCHER_API, expect.objectContaining({
+      method: "POST", body: JSON.stringify({ action: "status", token: "tok-1" }),
     }));
-    expect(view("valid").textContent).toContain("Deine Gratis-Vorspeise");
-    expect(view("valid").textContent).toContain("Gutschein verfügbar");
     expect(view("valid").textContent).toContain("BELLA-1234");
-    expect(el<HTMLButtonElement>("#redeem-button").disabled).toBe(false);
+    expect(el("#sms-preference").hidden).toBe(false);
+    expect(el("#unsubscribe-link").textContent).toBe("Von SMS-Angeboten abmelden");
   });
 
-  it("redeems only after the click, disables the button meanwhile and shows the backend time", async () => {
-    let finish: (value: unknown) => void = () => {};
+  it("redeems only after a click and shows fresh success with the server timestamp including seconds", async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(reply(200, { status: "available", code: "BELLA-1234" }))
-      .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      .mockResolvedValueOnce(reply(200, { ok: true, state: "open", code: "BELLA-1234" }))
+      .mockResolvedValueOnce(reply(200, { ok: true, state: "redeemed", fresh: true, code: "BELLA-1234", redeemedAt }));
     vi.stubGlobal("fetch", fetchMock);
     load("?token=tok-1");
     await shows("valid");
@@ -94,146 +87,88 @@ describe.each(["public", "docs"])("%s voucher redemption page", (folder) => {
     button.click();
     expect(button.disabled).toBe(true);
     button.click();
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(fetchMock).toHaveBeenLastCalledWith(redeemUrl, expect.objectContaining({
-      method: "POST", body: JSON.stringify({ token: "tok-1" }),
-    }));
-    finish(reply(200, { success: true, status: "redeemed", code: "BELLA-1234", redeemedAt }));
     await shows("success");
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    const text = view("success").textContent ?? "";
-    expect(text).toContain("Erfolgreich eingelöst");
-    expect(text).toContain("01.12.2026");
-    expect(text).toContain("19:42:07 Uhr");
-    expect(text).toContain("BELLA-1234");
-    expect(button.disabled).toBe(true);
+    expect(fetchMock).toHaveBeenLastCalledWith(SMS_VOUCHER_API, expect.objectContaining({
+      body: JSON.stringify({ action: "redeem", token: "tok-1" }),
+    }));
+    expect(view("success").textContent).toContain("01.12.2026");
+    expect(view("success").textContent).toContain("19:42:07 Uhr");
     expect(localStorage.length + sessionStorage.length).toBe(0);
   });
 
-  it.each([
-    ["a 200 without success", reply(200, { status: "redeemed" })],
-    ["a success without a redemption time", reply(200, { success: true })],
-    ["a server error", reply(500, null)],
-  ])("never shows a successful redemption for %s", async (_name, answer) => {
+  it("shows the red already-redeemed screen for fresh false on opening", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(200, { ok: true, state: "redeemed", fresh: false, redeemedAt })));
+    load("?token=tok-1");
+    await shows("redeemed");
+    expect(view("redeemed").textContent).toContain("Bereits eingelöst");
+    expect(view("redeemed").textContent).toContain("19:42:07 Uhr");
+    expect(el("#sms-preference").hidden).toBe(false);
+  });
+
+  it("shows red instead of green when a redeem reply has fresh false", async () => {
     vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(reply(200, { status: "available", code: "BELLA-1234" }))
-      .mockResolvedValue(answer));
+      .mockResolvedValueOnce(reply(200, { ok: true, state: "open", code: "BELLA-1234" }))
+      .mockResolvedValueOnce(reply(200, { ok: true, state: "redeemed", fresh: false, redeemedAt })));
     load("?token=tok-1");
     await shows("valid");
     el<HTMLButtonElement>("#redeem-button").click();
-    await vi.waitFor(() => expect(el<HTMLButtonElement>("#redeem-button").textContent).toBe("Jetzt einlösen"));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await shows("redeemed");
     expect(visible()).not.toContain("success");
   });
 
-  it("lets the guest try again after a failed redemption request", async () => {
+  it.each([
+    reply(200, { ok: false, state: "redeemed", fresh: true, redeemedAt }),
+    reply(200, { ok: true, state: "redeemed", fresh: true }),
+    reply(500, null),
+  ])("never shows success for an invalid redemption confirmation", async (answer) => {
     vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(reply(200, { status: "available", code: "BELLA-1234" }))
-      .mockRejectedValueOnce(new Error("offline")));
+      .mockResolvedValueOnce(reply(200, { ok: true, state: "open", code: "BELLA-1234" }))
+      .mockResolvedValue(answer));
     load("?token=tok-1");
     await shows("valid");
     el<HTMLButtonElement>("#redeem-button").click();
     await vi.waitFor(() => expect(el("#redeem-error").hidden).toBe(false));
     expect(visible()).toEqual(["valid"]);
+  });
+
+  it("requires confirmation before unsubscribe and keeps the voucher open", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(reply(200, { ok: true, state: "open", code: "BELLA-1234" }))
+      .mockResolvedValueOnce(reply(200, { ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    load("?token=tok-1");
+    await shows("valid");
+    el("#unsubscribe-link").click();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    el("#unsubscribe-link").click();
+    await vi.waitFor(() => expect(el("#unsubscribe-status").textContent).toBe("Du wurdest erfolgreich von unseren SMS-Angeboten abgemeldet."));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenLastCalledWith(SMS_VOUCHER_API, expect.objectContaining({
+      body: JSON.stringify({ action: "unsubscribe", token: "tok-1" }),
+    }));
+    expect(visible()).toEqual(["valid"]);
     expect(el<HTMLButtonElement>("#redeem-button").disabled).toBe(false);
   });
 
-  it("shows the original time and no button for an already redeemed voucher", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(200, { status: "redeemed", code: "BELLA-1234", redeemedAt })));
-    load("?token=tok-1");
-    await shows("redeemed");
-    const text = view("redeemed").textContent ?? "";
-    expect(text).toContain("Bereits eingelöst");
-    expect(text).toContain("01.12.2026");
-    expect(text).toContain("19:42:07 Uhr");
-    expect(text).toContain("Dieser Gutschein kann nicht erneut eingelöst werden.");
-    expect(view("redeemed").querySelector("button")).toBeNull();
-    expect(el<HTMLButtonElement>("#redeem-button").disabled).toBe(true);
-  });
-
-  it("shows already redeemed when the redemption is rejected with 409", async () => {
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(reply(200, { status: "available", code: "BELLA-1234" }))
-      .mockResolvedValueOnce(reply(409, { success: false, status: "redeemed", redeemedAt })));
-    load("?token=tok-1");
-    await shows("valid");
-    el<HTMLButtonElement>("#redeem-button").click();
-    await shows("redeemed");
-    expect(view("redeemed").textContent).toContain("19:42:07 Uhr");
-  });
-
-  it("shows already redeemed with the backend's own date and time for already_redeemed", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-      reply(409, { success: false, status: "already_redeemed", code: "BELLA-1234", date: "30.11.2026", time: "21:05:09" })));
-    load("?token=tok-1");
-    await shows("redeemed");
-    const text = view("redeemed").textContent ?? "";
-    expect(text).toContain("Bereits eingelöst");
-    expect(text).toContain("30.11.2026");
-    expect(text).toContain("21:05:09 Uhr");
-    expect(el<HTMLButtonElement>("#redeem-button").hidden).toBe(true);
-  });
-
-  it("never shows the success screen on opening, even if the status reply says redeemed", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(200, { success: true, status: "redeemed", redeemedAt })));
-    load("?token=tok-1");
-    await shows("redeemed");
-  });
-
-  it("shows already redeemed when the click is answered with already_redeemed", async () => {
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(reply(200, { status: "available", code: "BELLA-1234" }))
-      .mockResolvedValueOnce(reply(409, { success: false, status: "already_redeemed", date: "30.11.2026", time: "21:05:09" })));
-    load("?token=tok-1");
-    await shows("valid");
-    el<HTMLButtonElement>("#redeem-button").click();
-    await shows("redeemed");
-    expect(view("redeemed").textContent).toContain("21:05:09 Uhr");
-    expect(el<HTMLButtonElement>("#redeem-button").hidden).toBe(true);
-  });
-
-  it("shows the backend's date and time fields on the success screen", async () => {
-    vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(reply(200, { status: "available", code: "BELLA-1234" }))
-      .mockResolvedValueOnce(reply(200, { success: true, status: "redeemed", code: "BELLA-1234", date: "01.12.2026", time: "19:42:07" })));
-    load("?token=tok-1");
-    await shows("valid");
-    el<HTMLButtonElement>("#redeem-button").click();
-    await shows("success");
-    expect(view("success").textContent).toContain("01.12.2026");
-    expect(view("success").textContent).toContain("19:42:07 Uhr");
-    expect(el<HTMLButtonElement>("#redeem-button").hidden).toBe(true);
-  });
-
-  it.each([
-    ["status error", reply(200, { success: false, status: "error", message: "x" })],
-    ["a server error", reply(500, null)],
-  ])("shows the technical error with a re-check button for %s", async (_name, answer) => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(answer));
-    load("?token=tok-1");
-    await shows("error");
-    expect(view("error").querySelector("#retry-button")).not.toBeNull();
-  });
-
-  it.each([
-    ["HTTP 404", reply(404, null)],
-    ["HTTP 404 with a JSON body", reply(404, { success: false, status: "invalid" })],
-    ["status invalid", reply(200, { status: "invalid" })],
-  ])("shows the invalid message for %s", async (_name, answer) => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(answer));
-    load("?token=nope");
-    await shows("invalid");
-  });
-
-  it("asks the backend again when the status could not be loaded", async () => {
+  it("offers unsubscribe on redeemed vouchers and handles ok false without changing state", async () => {
     const fetchMock = vi.fn()
-      .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValueOnce(reply(200, { status: "available", code: "BELLA-1234" }));
+      .mockResolvedValueOnce(reply(200, { ok: true, state: "redeemed", fresh: false, redeemedAt }))
+      .mockResolvedValueOnce(reply(200, { ok: false }));
     vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    load("?token=tok-1");
+    await shows("redeemed");
+    el("#unsubscribe-link").click();
+    await vi.waitFor(() => expect(el("#unsubscribe-status").textContent).toBe("Die Abmeldung hat nicht geklappt. Bitte versuche es erneut."));
+    expect(visible()).toEqual(["redeemed"]);
+  });
+
+  it("shows a technical error for ok false status replies", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(200, { ok: false, state: "error" })));
     load("?token=tok-1");
     await shows("error");
-    el<HTMLButtonElement>("#retry-button").click();
-    await shows("valid");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(el("#sms-preference").hidden).toBe(true);
   });
 });

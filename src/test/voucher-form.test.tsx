@@ -1,9 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
 import { Index } from "@/routes/index";
-
-const endpoint = "https://calp.app.n8n.cloud/webhook/bella-italia-registration";
+import { SMS_VOUCHER_API } from "@/lib/sms";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -13,68 +11,73 @@ function reply(status: number, body: unknown) {
 
 const submitButton = () => screen.getByRole("button", { name: "Gutschein jetzt sichern" });
 
-function fillAndSubmit() {
+function fillAndSubmit(phone = "0151 23456789") {
   fireEvent.change(screen.getByLabelText("Vorname"), { target: { value: "Ali" } });
-  fireEvent.change(screen.getByLabelText("E-Mail"), { target: { value: "ali@example.com" } });
-  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.change(screen.getByLabelText("Handynummer"), { target: { value: phone } });
   fireEvent.click(submitButton());
 }
 
-describe("voucher form responses", () => {
-  it("shows the 409 message below the email field and keeps the form", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(reply(409, { success: false, message: "Diese E-Mail-Adresse wurde bereits verwendet." }));
+describe("SMS voucher form", () => {
+  it("defaults to +49, leaves marketing consent optional and sends normalized registration data", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(200, { ok: true }));
     vi.stubGlobal("fetch", fetchMock);
     render(<Index />);
+    expect(screen.getByLabelText("Handynummer")).toHaveValue("+49 ");
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByRole("checkbox")).not.toBeRequired();
     fillAndSubmit();
-
-    expect(await screen.findByText("Diese E-Mail-Adresse wurde bereits verwendet.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Vorname")).toHaveValue("Ali");
-    expect(screen.getByLabelText("E-Mail")).toHaveValue("ali@example.com");
-    expect(screen.getByRole("checkbox")).toBeChecked();
-    expect(screen.queryByText(/Grazie/)).toBeNull();
-    expect(submitButton()).toBeEnabled();
-    expect(fetchMock).toHaveBeenCalledWith(endpoint, expect.objectContaining({
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ Vorname: "Ali", Email: "ali@example.com" }),
+    expect(await screen.findByText("Grazie, Ali!")).toBeInTheDocument();
+    expect(screen.getByText("Dein Gutschein wurde per SMS verschickt. Schau auf dein Smartphone!")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(SMS_VOUCHER_API, expect.objectContaining({
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "register", firstName: "Ali", phone: "+4915123456789", marketingConsent: false }),
     }));
   });
 
-  it("shows the thank-you screen for 200 with success true", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(200, { success: true, message: "Dein Gutschein wurde erfolgreich versendet." })));
+  it("includes true only after explicit marketing consent", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(200, { ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
     render(<Index />);
+    fireEvent.click(screen.getByRole("checkbox"));
     fillAndSubmit();
-
-    expect(await screen.findByText("Grazie!")).toBeInTheDocument();
-    expect(screen.queryByLabelText("E-Mail")).toBeNull();
+    await screen.findByText("Grazie, Ali!");
+    expect(fetchMock).toHaveBeenCalledWith(SMS_VOUCHER_API, expect.objectContaining({
+      body: JSON.stringify({ action: "register", firstName: "Ali", phone: "+4915123456789", marketingConsent: true }),
+    }));
   });
 
-  it.each([
-    ["a broken body", { status: 409, ok: false, json: async () => { throw new Error("invalid json"); } }],
-    ["success true in the body", reply(409, { success: true, message: "Dein Gutschein wurde erfolgreich versendet." })],
-  ])("shows the duplicate email message for a 409 with %s", async (_label, body) => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(body));
+  it("rejects an invalid phone number without contacting the API", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
     render(<Index />);
-    fillAndSubmit();
+    fillAndSubmit("abc");
+    expect(screen.getByText("Bitte gib eine gültige Telefonnummer ein.")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 
-    expect(await screen.findByText("Diese E-Mail-Adresse wurde bereits verwendet.")).toBeInTheDocument();
-    expect(screen.queryByText(/Das Senden hat leider nicht geklappt/)).toBeNull();
-    expect(screen.queryByText(/Grazie/)).toBeNull();
-    expect(screen.getByLabelText("E-Mail")).toHaveValue("ali@example.com");
+  it("shows a duplicate phone error and retains consent", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(409, { ok: false, error: "duplicate" })));
+    render(<Index />);
+    fireEvent.click(screen.getByRole("checkbox"));
+    fillAndSubmit();
+    expect(await screen.findByText("Diese Telefonnummer wurde bereits verwendet.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Vorname")).toHaveValue("Ali");
+    expect(screen.getByLabelText("Handynummer")).toHaveValue("0151 23456789");
+    expect(screen.getByRole("checkbox")).toBeChecked();
     expect(submitButton()).toBeEnabled();
   });
 
-  it.each([
-    ["200 without success", reply(200, { success: false, message: "Diese E-Mail-Adresse wurde bereits verwendet." })],
-    ["200 with a broken body", { status: 200, ok: true, json: async () => { throw new Error("invalid json"); } }],
-  ])("keeps the form for a %s reply", async (_label, body) => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(body));
+  it("disables the button while processing and never retries automatically", async () => {
+    let resolve: ((value: unknown) => void) | undefined;
+    const fetchMock = vi.fn(() => new Promise((r) => { resolve = r; }));
+    vi.stubGlobal("fetch", fetchMock);
     render(<Index />);
     fillAndSubmit();
-
-    expect(await screen.findByText("Das Senden hat leider nicht geklappt. Bitte versuche es erneut.")).toBeInTheDocument();
-    expect(screen.queryByText(/Grazie/)).toBeNull();
-    expect(screen.getByLabelText("E-Mail")).toHaveValue("ali@example.com");
-    expect(submitButton()).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Wird gesendet..." })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Wird gesendet..." }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    resolve?.(reply(200, { ok: false, error: "test_limit_reached" }));
+    expect(await screen.findByText("Das Testlimit wurde erreicht. Bitte versuche es später erneut.")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
