@@ -1,0 +1,86 @@
+:root {
+  --bg: #173F35;
+  --bg-deep: #0F2E26;
+  --gold-light: #E2C994;
+  --on-bg-muted: rgba(255, 250, 242, .72);
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23C9A96E' stroke-opacity='.13' stroke-width='1'%3E%3Cpath d='M32 0L64 32L32 64L0 32Z'/%3E%3Cpath d='M32 22c3 4 3 6 0 10c-3-4-3-6 0-10ZM32 42c3-4 3-6 0-10c-3 4-3 6 0 10ZM22 32c4-3 6-3 10 0c-4 3-6 3-10 0ZM42 32c-4-3-6-3-10 0c4 3 6 3 10 0Z'/%3E%3C/g%3E%3Ccircle cx='0' cy='0' r='1.5' fill='%23C9A96E' fill-opacity='.22'/%3E%3Ccircle cx='64' cy='0' r='1.5' fill='%23C9A96E' fill-opacity='.22'/%3E%3Ccircle cx='0' cy='64' r='1.5' fill='%23C9A96E' fill-opacity='.22'/%3E%3Ccircle cx='64' cy='64' r='1.5' fill='%23C9A96E' fill-opacity='.22'/%3E%3C/svg%3E");
+  --card: #FFFAF2;
+  --line: #DDD2C1;
+  --text: #173F35;
+  --muted: #5B6B64;
+  --gold: #C9A96E;
+  --gold-deep: #9A7A3F;
+  --brand: #173F35;
+  --cream: #FFFAF2;
+  --green: #2E7D57;
+  --red: #A63A2B;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+body {
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(201,169,110,.16), transparent 70%), radial-gradient(ellipse at 50% 120%, var(--bg-deep), transparent 60%), var(--pattern);
+  color: var(--text);
+  font-family: "Inter", system-ui, sans-serif; min-height: 100vh; line-height: 1.5;
+}
+.redeem { max-width: 26rem; margin: 0 auto; padding: 1.5rem 1rem 2rem; text-align: center; }
+.wordmark { display: inline-flex; flex-direction: column; align-items: center; line-height: 1; }
+.wm-bella { font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-weight: 600; font-size: 3.25rem; color: var(--cream); }
+.wm-italia { display: flex; align-items: center; gap: .6rem; margin-top: .15rem; font-size: .7rem; font-weight: 600; letter-spacing: .55em; padding-left: .55em; color: var(--gold); text-transform: uppercase; }
+.wm-italia::before, .wm-italia::after { content: ""; width: 1.75rem; height: 1px; background: var(--gold); }
+.redeem-sub { color: var(--on-bg-muted); font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 1.05rem; letter-spacing: .04em; margin-top: .5rem; }
+.redeem-card {
+  position: relative; margin-top: 1.25rem; background: var(--card);
+  border-radius: 1.25rem; padding: 1.75rem 1.25rem; box-shadow: 0 30px 60px -20px rgba(0,0,0,.55);
+}
+.redeem-card::before { content: ""; position: absolute; inset: .45rem; border: 1px solid rgba(201,169,110,.45); border-radius: .9rem; pointer-events: none; }
+.redeem-card > * { position: relative; }
+h1 { font-family: "Cormorant Garamond", Georgia, serif; font-size: 2rem; color: var(--brand); font-weight: 600; line-height: 1.25; }
+.status {
+  display: inline-flex; align-items: center; gap: .5rem; margin-top: 1rem;
+  font-size: .875rem; font-weight: 600; padding: .35rem .9rem; border-radius: 999px;
+}
+.status-ok { color: var(--green); background: rgba(95,191,127,.12); border: 1px solid rgba(95,191,127,.35); }
+.status-dot { width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
+.code-label { margin-top: 1.75rem; color: var(--muted); font-size: .7rem; letter-spacing: .2em; text-transform: uppercase; }
+.code {
+  margin-top: .5rem; padding: .9rem 1rem; border: 1px dashed var(--gold); border-radius: 1rem;
+  color: var(--brand); background: rgba(201,169,110,.1); font-size: 1.5rem; font-weight: 700; letter-spacing: .12em; overflow-wrap: anywhere;
+}
+.redeem-button {
+  width: 100%; margin-top: 1.75rem; background: linear-gradient(180deg, var(--gold-light), var(--gold)); color: var(--brand);
+  border: 1px solid var(--gold-deep); box-shadow: 0 10px 20px -10px rgba(143,111,54,.8), inset 0 1px 0 rgba(255,255,255,.4); border-radius: 1rem; padding: 1rem;
+  font-family: inherit; font-size: 1.125rem; font-weight: 700; cursor: pointer; transition: opacity .2s;
+}
+.redeem-button:hover { opacity: .9; }
+.redeem-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.redeem-button:disabled { opacity: .55; cursor: wait; }
+.redeem-button-outline { background: transparent; color: var(--brand); }
+.redeem-error { margin-top: .9rem; color: var(--red); font-size: .875rem; }
+.redeem-notice { margin-top: 1.25rem; color: var(--muted); font-size: .875rem; }
+.redeem-text { margin-top: 1rem; color: var(--muted); }
+.when { margin-top: 1.25rem; display: flex; flex-direction: column; gap: .15rem; font-variant-numeric: tabular-nums; }
+.when-date { font-size: 1.5rem; font-weight: 600; }
+.when-time { font-size: 2.25rem; font-weight: 700; color: var(--gold-deep); }
+.when-small { margin-top: .5rem; }
+.when-small .when-date { font-size: 1.25rem; }
+.when-small .when-time { font-size: 1.5rem; }
+.mark { width: 6rem; height: 6rem; margin-bottom: 1.25rem; fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.mark-ok { stroke: var(--green); }
+.mark-bad { stroke: var(--red); width: 4.5rem; height: 4.5rem; }
+.mark-ok circle { stroke-dasharray: 277; stroke-dashoffset: 277; animation: draw .6s ease-out forwards; }
+.mark-ok path { stroke-dasharray: 64; stroke-dashoffset: 64; animation: draw .4s .5s ease-out forwards; }
+.mark-ok { animation: pop .35s .85s ease-out; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes pop { 50% { transform: scale(1.08); } }
+.spinner {
+  width: 2.5rem; height: 2.5rem; margin: 0 auto; border-radius: 50%;
+  border: 3px solid var(--line); border-top-color: var(--gold); animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.redeem-foot { margin-top: 1.1rem; color: var(--on-bg-muted); font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 1rem; }
+@media (min-width: 480px) { .redeem-card { padding: 2.5rem 2rem; } h1 { font-size: 2.25rem; } }
+@media (prefers-reduced-motion: reduce) {
+  .mark-ok, .mark-ok circle, .mark-ok path { animation: none; stroke-dashoffset: 0; }
+  .spinner { animation-duration: 2s; }
+}

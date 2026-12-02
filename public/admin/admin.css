@@ -1,0 +1,65 @@
+[hidden] { display: none !important; }
+.admin-title { font-size: 2.25rem; margin-top: .6rem; }
+.head .admin-title + .line { display: none; }
+input[type="password"], textarea {
+  width: 100%; background: var(--input-bg); color: var(--text); border: 1px solid var(--border);
+  border-radius: 1rem; padding: .9rem 1rem; font-size: 1rem; margin-bottom: 1.25rem; outline: none;
+  font-family: inherit;
+}
+input[type="password"] { letter-spacing: .35em; border-radius: .75rem; }
+textarea { resize: vertical; line-height: 1.5; min-height: 9rem; }
+textarea:focus { border-color: var(--gold); }
+button:disabled { opacity: .6; cursor: default; }
+.notice { color: var(--gold-deep); font-size: .875rem; margin-top: 1rem; }
+.back-link { color: var(--gold); text-decoration: none; }
+.back-link:hover { text-decoration: underline; }
+.ghost { background: transparent; box-shadow: none; color: var(--text); border: 1px solid var(--border); font-size: .9375rem; font-weight: 500; padding: .6rem 1.1rem; }
+.ghost:hover { border-color: var(--gold); opacity: 1; }
+
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  max-width: 64rem; margin: 0 auto; padding: 1rem; border-bottom: 1px solid rgba(201,169,110,.35); color: var(--cream);
+}
+.topbar > div { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.wordmark-xs { flex-direction: row; align-items: baseline; gap: .5rem; }
+.wordmark-xs .wm-bella { font-size: 2rem; }
+.wordmark-xs .wm-italia { font-size: .6rem; margin: 0; }
+.wordmark-xs .wm-italia::before, .wordmark-xs .wm-italia::after { display: none; }
+.topbar .ghost { color: var(--cream); border-color: rgba(201,169,110,.5); background: transparent; box-shadow: none; }
+.topbar .ghost:hover { border-color: var(--gold); transform: none; }
+.topbar .eyebrow { font-size: .75rem; letter-spacing: .3em; }
+.topbar-logo { font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-weight: 600; font-size: 1.75rem; line-height: 1; color: var(--green); }
+.topbar-title { font-family: "Cormorant Garamond", Georgia, serif; color: var(--green); font-size: 1.5rem; font-weight: 600; margin-top: .25rem; }
+.dash { max-width: 64rem; margin: 0 auto; padding: 0 1rem 2.5rem; }
+.dash .card { margin-top: 1.5rem; padding: 1.75rem; }
+.campaign { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; margin-top: .5rem; align-items: start; }
+.field-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.count { font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.greeting-hint { font-size: .8125rem; color: var(--muted); line-height: 1.5; margin-bottom: .75rem; }
+.fixed-greeting { line-height: 1.5; margin-bottom: .5rem; }
+.status { font-size: .9375rem; margin-bottom: 1rem; padding: .75rem 1rem; border-radius: .75rem; border: 1px solid; }
+.status.error { color: var(--danger); border-color: rgba(166, 58, 43, .35); background: rgba(166, 58, 43, .05); }
+.status.success { color: var(--green); border-color: rgba(23, 63, 53, .3); background: rgba(23, 63, 53, .05); }
+.spinner {
+  display: inline-block; width: 1rem; height: 1rem; margin-right: .6rem; vertical-align: -.15rem;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+dialog {
+  margin: auto; max-width: min(26rem, calc(100vw - 2rem)); background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 1.25rem; padding: 1.75rem;
+}
+dialog::backdrop { background: rgba(23, 63, 53, .55); }
+dialog h3 { font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.375rem; font-weight: 600; }
+dialog p { color: var(--muted); line-height: 1.5; margin-top: .75rem; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: .75rem; margin-top: 1.5rem; }
+.dialog-actions button { font-size: 1rem; padding: .7rem 1.1rem; }
+
+@media (max-width: 760px) {
+  .campaign { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .admin-title { font-size: 2.125rem; }
+  .dialog-actions { flex-direction: column-reverse; }
+}
+.topbar-sub { margin: 0; padding-left: 1rem; border-left: 1px solid rgba(201,169,110,.35); color: var(--gold); }

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <title>Dashboard – Bella Italia</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css?v=2" />
+  <link rel="stylesheet" href="admin.css?v=5" />
+  <link rel="stylesheet" href="email-preview.css?v=5" />
+</head>
+<body hidden>
+  <header class="topbar">
+    <div>
+      <p class="wordmark wordmark-xs"><span class="wm-bella">Bella</span> <span class="wm-italia">Italia</span></p>
+      <p class="eyebrow topbar-sub">Mitarbeiterbereich</p>
+    </div>
+    <button id="logout-button" type="button" class="ghost">Abmelden</button>
+  </header>
+
+  <main class="dash">
+    <section class="card">
+      <span class="badge">MARKETING</span>
+      <h2>Marketingkampagne erstellen</h2>
+      <p class="muted">Schreibe eine E-Mail an alle Gäste, die sich für Aktionen angemeldet haben.</p>
+
+      <div class="campaign">
+        <form id="campaign-form" novalidate>
+          <div class="field-head">
+            <label for="betreff">Betreff</label>
+            <span id="betreff-count" class="count">0 / 120</span>
+          </div>
+          <input id="betreff" name="betreff" type="text" maxlength="120" required />
+
+          <div class="field-head">
+            <label for="nachricht">Nachricht</label>
+            <span id="nachricht-count" class="count">0 / 2000</span>
+          </div>
+          <p id="greeting-hint" class="greeting-hint">Die Anrede wird automatisch für jeden Gast personalisiert.</p>
+          <p class="fixed-greeting">Hallo [Name],</p>
+          <textarea id="nachricht" name="nachricht" rows="9" maxlength="2000" aria-describedby="greeting-hint" required></textarea>
+
+          <p id="campaign-status" class="status" role="alert" hidden></p>
+          <button id="send-button" type="submit">Kampagne versenden</button>
+        </form>
+
+        <aside class="preview" aria-label="E-Mail-Vorschau">
+          <p class="preview-label">VORSCHAU</p>
+          <div class="mail">
+            <header class="mail-header">
+              <p class="mail-logo"><span class="mail-logo-bella">Bella</span> <span class="mail-logo-italia">ITALIA</span></p>
+              <p class="mail-subtitle">Ristorante Italiano</p>
+            </header>
+            <div class="mail-content">
+              <p class="mail-label">EXKLUSIV FÜR UNSERE GÄSTE</p>
+              <h3 id="preview-subject" class="mail-subject"></h3>
+              <div class="mail-accent"></div>
+              <p class="mail-greeting">Hallo [Name],</p>
+              <p id="preview-body" class="mail-body"></p>
+              <p class="mail-closing">Herzliche Grüße,<br /><strong>Dein Bella-Italia-Team</strong></p>
+            </div>
+            <footer class="mail-footer">
+              <div class="mail-ornament" aria-hidden="true"></div>
+              <p class="mail-restaurant">Bella Italia</p>
+              <p class="mail-tagline">Italienische Küche. Mediterrane Lebensfreude.</p>
+              <p class="mail-unsubscribe">Wenn du keine weiteren Angebote erhalten möchtest, kannst du uns jederzeit per Antwort auf diese E-Mail um deine Abmeldung bitten.</p>
+              <p class="mail-copyright">© 2026 Bella Italia. Alle Rechte vorbehalten.</p>
+            </footer>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <h3 id="confirm-title">Kampagne versenden</h3>
+    <p>Möchtest du diese Kampagne wirklich an alle angemeldeten Empfänger versenden?</p>
+    <div class="dialog-actions">
+      <button id="confirm-cancel" type="button" class="ghost">Abbrechen</button>
+      <button id="confirm-send" type="button">Ja, versenden</button>
+    </div>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="session.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>
