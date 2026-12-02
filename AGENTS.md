@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - Keep the vanilla voucher form in public/ and docs/ synchronized; both POST directly to the configured public webhook so GitHub Pages requires no server.
+- Share international phone rules through src/lib/phone.ts; build docs/phone-utils.js with `bun build src/lib/phone-static.ts --outfile docs/phone-utils.js --target=browser --format=iife --minify` and mirror it to public/. Why: React and GitHub Pages need identical libphonenumber-js validation without a runtime CDN dependency.
 - The staff area is static vanilla HTML/CSS/JS in docs/admin/, mirrored byte-for-byte in public/admin/; the React landing page only links to it. Why: GitHub Pages serves it with no build.
 - The Admin API URL lives only in admin/config.js; never put a password, secret or customer data in frontend files, and never fake a successful login or send. Why: the files are public, authorisation happens in the backend via the returned session.
 - Keep the automatic SMS opt-out link in a separate preview element outside the message textarea and editable-message update target; include it in GSM-7 counts but never in the campaign payload. Why: the backend appends it after submission.

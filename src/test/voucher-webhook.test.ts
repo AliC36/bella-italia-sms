@@ -20,6 +20,7 @@ describe.each(["public", "docs"])("%s SMS voucher registration", (folder) => {
     if (!form || !name || !phone || !consent || !button || !phoneError) throw new Error("Missing form controls");
     name.value = " Ali ";
     phone.value = "0151 23456789";
+    new Function(readFileSync(`${folder}/phone-utils.js`, "utf8"))();
     new Function(readFileSync(`${folder}/script.js`, "utf8"))();
     return { form, name, phone, consent, button, phoneError };
   }
@@ -42,9 +43,49 @@ describe.each(["public", "docs"])("%s SMS voucher registration", (folder) => {
     }));
     resolve?.(reply(200, { ok: true }));
     await vi.waitFor(() => expect(name.value).toBe(""));
-    expect(phone.value).toBe("+49 ");
+    expect(phone.value).toBe("");
+    expect(document.getElementById("country-dial")?.textContent).toBe("+49");
     expect(consent.checked).toBe(false);
     expect(document.getElementById("thanks-view")?.textContent).toContain("Dein Gutschein wurde per SMS verschickt. Schau auf dein Smartphone!");
+  });
+
+  it("detects a pasted US international number instead of prepending +49", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(200, { ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { form, phone } = setup();
+    const paste = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, "clipboardData", { value: { getData: () => "+1 202-555-0123" } });
+    phone.dispatchEvent(paste);
+    expect(document.getElementById("country-dial")?.textContent).toBe("+1");
+    expect(document.getElementById("country-trigger")?.getAttribute("aria-label")).toContain("Vereinigte Staaten");
+    expect(phone.value).toBe("+1 202 555 0123");
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(document.getElementById("thanks-view")?.hidden).toBe(false));
+    expect(fetchMock).toHaveBeenCalledWith(SMS_VOUCHER_API, expect.objectContaining({
+      body: JSON.stringify({ action: "register", firstName: "Ali", phone: "+12025550123", marketingConsent: false }),
+    }));
+  });
+
+  it("searches all countries and validates a US national number against the selected country", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(200, { ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { form, phone } = setup();
+    document.getElementById("country-trigger")?.click();
+    expect(document.querySelectorAll("#country-list button[data-country]").length).toBeGreaterThan(240);
+    const search = document.getElementById("country-search") as HTMLInputElement;
+    search.value = "Vereinigte Staaten +1";
+    search.dispatchEvent(new Event("input"));
+    const option = document.querySelector<HTMLButtonElement>('#country-list button[data-country="US"]');
+    expect(option?.textContent).toContain("Vereinigte Staaten");
+    expect(option?.textContent).toContain("+1");
+    option?.click();
+    expect(document.getElementById("phone-hint")?.textContent).toContain("Beispiel Vereinigte Staaten: +1");
+    phone.value = "2025550123";
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(document.getElementById("thanks-view")?.hidden).toBe(false));
+    expect(fetchMock).toHaveBeenCalledWith(SMS_VOUCHER_API, expect.objectContaining({
+      body: JSON.stringify({ action: "register", firstName: "Ali", phone: "+12025550123", marketingConsent: false }),
+    }));
   });
 
   it("sends true only when optional marketing consent was explicitly checked", async () => {

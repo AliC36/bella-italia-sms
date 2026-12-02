@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { PhoneInput } from "@/components/phone-input";
 import { apiSucceeded, normalizePhone, registrationError, SMS_VOUCHER_API, type ApiReply } from "@/lib/sms";
+import type { CountryCode } from "libphonenumber-js";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -21,7 +23,8 @@ export function Index() {
   const [done, setDone] = useState(false);
   const [submittedName, setSubmittedName] = useState("");
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("+49 ");
+  const [phone, setPhone] = useState("");
+  const [country, setCountry] = useState<CountryCode>("DE");
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -31,7 +34,7 @@ export function Index() {
     e.preventDefault();
     if (sending) return;
     const firstName = name.trim();
-    const normalizedPhone = normalizePhone(phone);
+    const normalizedPhone = normalizePhone(phone, country);
     setError("");
     setPhoneError("");
     if (!firstName) {
@@ -62,7 +65,8 @@ export function Index() {
       if (response.ok && apiSucceeded(data)) {
         setSubmittedName(firstName);
         setName("");
-        setPhone("+49 ");
+        setPhone("");
+        setCountry("DE");
         setMarketingConsent(false);
         setDone(true);
       } else {
@@ -119,15 +123,9 @@ export function Index() {
                   <input id="vorname" required maxLength={80} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-input bg-transparent px-3.5 py-3 outline-hidden focus:border-primary focus:ring-3 focus:ring-primary/25" />
                 </div>
-                <div>
-                  <label htmlFor="phone" className="text-xs font-semibold uppercase tracking-wider">Handynummer</label>
-                  <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={32} required value={phone}
-                    aria-describedby="phone-hint" aria-invalid={Boolean(phoneError)}
-                    onChange={(e) => { setPhone(e.target.value); setPhoneError(""); }}
-                    className="mt-1.5 w-full rounded-xl border border-input bg-transparent px-3.5 py-3 outline-hidden focus:border-primary focus:ring-3 focus:ring-primary/25" />
-                  <p id="phone-hint" className="mt-1.5 text-xs text-muted-foreground">Zum Beispiel +49 151 23456789 oder 0151 23456789</p>
-                  {phoneError && <p role="alert" className="mt-1.5 text-sm text-destructive">{phoneError}</p>}
-                </div>
+                <PhoneInput value={phone} country={country} error={phoneError}
+                  onChange={(value) => { setPhone(value); setPhoneError(""); }}
+                  onCountryChange={(value) => { setCountry(value); setPhoneError(""); }} />
                 <label className="flex gap-2.5 text-xs leading-relaxed text-muted-foreground">
                   <input type="checkbox" checked={marketingConsent} onChange={(e) => setMarketingConsent(e.target.checked)} className="mt-0.5 size-4.5 shrink-0 accent-secondary" />
                   <span>Ich möchte gelegentlich per SMS über Angebote und Aktionen von Bella Italia informiert werden. Meine Einwilligung kann ich jederzeit widerrufen.</span>

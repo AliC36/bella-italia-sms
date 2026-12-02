@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { getCountries } from "libphonenumber-js";
 import { campaignPreview, gsmSeptets, normalizePhone, optOutSuffix, PLACEHOLDER_TOKEN, PUBLIC_WEBSITE_URL, registrationError, SMS_PRICE_PER_SEGMENT } from "@/lib/sms";
+import { detectPhoneCountry, PHONE_COUNTRIES } from "@/lib/phone";
 
 describe("SMS rules", () => {
   it.each([
@@ -9,7 +11,22 @@ describe("SMS rules", () => {
     ["151 23456789", "+4915123456789"],
   ])("normalizes %s", (input, expected) => expect(normalizePhone(input)).toBe(expected));
 
-  it.each(["abc", "+49 151 123", "+49 151 12345678901234567890"])("rejects %s", (input) => expect(normalizePhone(input)).toBeNull());
+  it("validates foreign national numbers against their selected country", () => {
+    expect(normalizePhone("2025550123", "US")).toBe("+12025550123");
+  });
+
+  it("does not prepend +49 to a complete international number", () => {
+    expect(normalizePhone("+1 202-555-0123", "DE")).toBe("+12025550123");
+    expect(detectPhoneCountry("+1 202-555-0123")?.code).toBe("US");
+  });
+
+  it("includes every supported country with a flag, name and dialing code", () => {
+    expect(PHONE_COUNTRIES).toHaveLength(getCountries().length);
+    expect(PHONE_COUNTRIES.find((country) => country.code === "DE")).toMatchObject({ name: "Deutschland", dialCode: "+49", flag: "🇩🇪" });
+    expect(PHONE_COUNTRIES.find((country) => country.code === "US")).toMatchObject({ name: "Vereinigte Staaten", dialCode: "+1", flag: "🇺🇸" });
+  });
+
+  it.each(["abc", "+49 1", "+49 151 12345678901234567890"])("rejects %s", (input) => expect(normalizePhone(input)).toBeNull());
 
   it("counts basic GSM-7 characters as one septet", () => {
     expect(gsmSeptets("Bella Italia 123")).toBe(16);

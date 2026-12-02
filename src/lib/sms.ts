@@ -7,16 +7,7 @@ export const PLACEHOLDER_TOKEN = "0123456789abcdef0123456789abcdef01234567";
 export const SMS_PRICE_PER_SEGMENT = 0.075;
 export const SMS_SEGMENT_LIMIT = 160;
 
-export function normalizePhone(input: string): string | null {
-  let value = input.trim().replace(/[\s().\-/]/g, "");
-  if (value.startsWith("00")) value = `+${value.slice(2)}`;
-  value = value.replace(/^\+490/, "+49");
-  if (/^0\d+$/.test(value)) value = `+49${value.slice(1)}`;
-  else if (/^49\d+$/.test(value)) value = `+${value}`;
-  else if (/^\d+$/.test(value)) value = `+49${value}`;
-  if (value.startsWith("+49") && !/^\+49\d{8,11}$/.test(value)) return null;
-  return /^\+[1-9]\d{7,14}$/.test(value) ? value : null;
-}
+export { normalizePhone } from "./phone";
 
 // GSM 03.38 basic and extension tables. Extension characters consume two septets.
 const GSM_BASIC = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";

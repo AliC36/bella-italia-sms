@@ -22,7 +22,8 @@ describe("SMS voucher form", () => {
     const fetchMock = vi.fn().mockResolvedValue(reply(200, { ok: true }));
     vi.stubGlobal("fetch", fetchMock);
     render(<Index />);
-    expect(screen.getByLabelText("Handynummer")).toHaveValue("+49 ");
+    expect(screen.getByLabelText("Handynummer")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Land auswählen: Deutschland +49" })).toBeInTheDocument();
     expect(screen.getByRole("checkbox")).not.toBeChecked();
     expect(screen.getByRole("checkbox")).not.toBeRequired();
     fillAndSubmit();
@@ -31,6 +32,36 @@ describe("SMS voucher form", () => {
     expect(fetchMock).toHaveBeenCalledWith(SMS_VOUCHER_API, expect.objectContaining({
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "register", firstName: "Ali", phone: "+4915123456789", marketingConsent: false }),
+    }));
+  });
+
+  it("detects a pasted international number and submits its own E.164 country code", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(200, { ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Index />);
+    fireEvent.change(screen.getByLabelText("Vorname"), { target: { value: "Ali" } });
+    fireEvent.paste(screen.getByLabelText("Handynummer"), { clipboardData: { getData: () => "+1 202-555-0123" } });
+    expect(screen.getByRole("button", { name: "Land auswählen: Vereinigte Staaten +1" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Handynummer")).toHaveValue("+1 202 555 0123");
+    fireEvent.click(submitButton());
+    await screen.findByText("Grazie, Ali!");
+    expect(fetchMock).toHaveBeenCalledWith(SMS_VOUCHER_API, expect.objectContaining({
+      body: JSON.stringify({ action: "register", firstName: "Ali", phone: "+12025550123", marketingConsent: false }),
+    }));
+  });
+
+  it("searches countries and validates a national number using the selected foreign country", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(200, { ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Index />);
+    fireEvent.click(screen.getByRole("button", { name: "Land auswählen: Deutschland +49" }));
+    fireEvent.change(screen.getByLabelText("Land oder Vorwahl suchen"), { target: { value: "Vereinigte Staaten" } });
+    fireEvent.click(screen.getByRole("option", { name: /Vereinigte Staaten/ }));
+    expect(screen.getByText(/Beispiel Vereinigte Staaten: \+1/)).toBeInTheDocument();
+    fillAndSubmit("2025550123");
+    await screen.findByText("Grazie, Ali!");
+    expect(fetchMock).toHaveBeenCalledWith(SMS_VOUCHER_API, expect.objectContaining({
+      body: JSON.stringify({ action: "register", firstName: "Ali", phone: "+12025550123", marketingConsent: false }),
     }));
   });
 
